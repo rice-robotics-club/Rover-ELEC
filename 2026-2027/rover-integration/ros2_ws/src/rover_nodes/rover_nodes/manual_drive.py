@@ -7,9 +7,10 @@ Subscribes: /rover/drive_cmd (std_msgs/Float32MultiArray)  data = [right, left],
 Publishes:  /rover/drive_out (std_msgs/Float32MultiArray)  data = [right, left], at publish_hz
 Params:     publish_hz, cmd_timeout, estop_hold, neutral, speed_scale
 
-While /manual is True and drive_cmd keeps arriving, drive_cmd is passed on unchanged.
+While /rover/manual is True and drive_cmd keeps arriving, drive_cmd is scaled by
+speed_scale and published on /rover/drive_out.
 In every other case the output is 0, 0:
-  - /manual is False, or no /manual message has been received yet
+  - /rover/manual is False, or no /rover/manual message has been received yet
   - no drive_cmd for cmd_timeout seconds (rover_gateway publishes it at 10 Hz, and
     publishes 0, 0 itself when the radio goes silent)
   - an e-stop is active (see below)
@@ -20,7 +21,7 @@ E-stop: every /rover/estop True message sets the output to 0, 0 at once and rest
 a hold of estop_hold seconds (the station sends five in a row). The e-stop ends
 only when BOTH are true: the hold has run out, and the drive command is back at
 neutral (both values within +-neutral of 0). So a stick that is still held over
-cannot start the rover again by itself. It stays active across /manual changes.
+cannot start the rover again by itself. It stays active across /rover/manual changes.
 """
 import math
 import time
@@ -50,7 +51,7 @@ class ManualDrive(Node):
             self.get_logger().warn(
                 f'speed_scale {raw_speed_scale} clamped to {self.speed_scale} (allowed range 0..1)')
 
-        self.manual = False          # latest /manual value, False until one arrives
+        self.manual = False          # latest /rover/manual value, False until one arrives
         self.drive = (0.0, 0.0)      # latest (right, left) from /rover/drive_cmd
         self.last_cmd_time = None    # monotonic time of the last /rover/drive_cmd
         self.quiet = False           # manual is on but drive_cmd is stale (only for logging)
@@ -64,7 +65,7 @@ class ManualDrive(Node):
         self.out_pub = self.create_publisher(Float32MultiArray, '/rover/drive_out', 10)
         steady_timer(self, 1.0 / float(self.get_parameter('publish_hz').value),
                      self.publish_out)
-        self.get_logger().info('Manual drive ready: output stays 0, 0 until /manual is True')
+        self.get_logger().info('Manual drive ready: output stays 0, 0 until /rover/manual is True')
 
     def on_manual(self, msg: Bool):
         if msg.data != self.manual:
@@ -87,8 +88,8 @@ class ManualDrive(Node):
             self.get_logger().warn('drive_cmd needs exactly two finite values [right, left]: ignored',
                                    throttle_duration_sec=2.0)
             return
-        # clamp to -1..1, multiply by speed_scale to limit speed, and store; publish_out sends it at a steady rate
-        self.drive = tuple((max(-1.0, min(1.0, float(v))) * self.speed_scale) for v in msg.data)
+        # clamp to -1..1 and store unscaled; publish_out checks neutral unscaled and applies speed_scale
+        self.drive = tuple(max(-1.0, min(1.0, float(v))) for v in msg.data)
         self.last_cmd_time = time.monotonic()
 
     def publish_out(self):
@@ -112,7 +113,10 @@ class ManualDrive(Node):
             else:
                 self.get_logger().info('/rover/drive_cmd is back')
 
-        right, left = self.drive if (self.manual and fresh and not self.estopped) else (0.0, 0.0)
+        if self.manual and fresh and not self.estopped:
+            right, left = self.drive[0] * self.speed_scale, self.drive[1] * self.speed_scale
+        else:
+            right, left = 0.0, 0.0
         self.out_pub.publish(Float32MultiArray(data=[right, left]))
 
 
