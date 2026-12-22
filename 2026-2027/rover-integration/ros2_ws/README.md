@@ -164,6 +164,8 @@ ros2 run rover_nodes manual_drive
 ros2 run rover_nodes master_spi
 ```
 
+The rover radio uses `/dev/ttyTHS1`; the user must be in the `dialout` group and Docker needs `--device /dev/ttyTHS1`.
+
 Command station:
 
 ```
@@ -197,14 +199,14 @@ Useful checks: `ros2 topic echo /station/link_ok` (laptop), `ros2 topic echo /ro
 | | cmd_timeout | 0.5 s | stale drive command -> 0, 0 |
 | | estop_hold | 1.0 s | output held at 0, 0 after the last e-stop message |
 | | neutral | 0.05 | stick value counted as neutral when re-arming after an e-stop |
+| | speed_scale | 0.5 | drive output multiplier (allowed range 0..1) to limit speed |
 | master_spi | topic | /rover/drive_out | topic to send over SPI |
 | | bus, device | 0, 0 | /dev/spidev<bus>.<device> (device = chip select) |
 | | speed_hz, mode | 1000000, 0 | SPI clock and mode |
 | | spi_hz | 50 | frames per second |
 | | cmd_timeout | 0.5 s | stale command -> frames carry 0, 0 |
 
-`manual_drive` also scales the drive command by a constant `k` (currently 0.5 in code) to
-limit speed.
+`manual_drive` scales `/rover/drive_out` by the `speed_scale` parameter (default `0.5`, allowed range `0..1`; clamped to `0..1`, and non-finite values become `0.0`). The e-stop neutral check uses the unscaled command.
 
 ## Safety behaviour
 
