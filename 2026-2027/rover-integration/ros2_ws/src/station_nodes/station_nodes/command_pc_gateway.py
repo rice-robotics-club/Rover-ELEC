@@ -179,9 +179,16 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
-        node.close()
-        node.destroy_node()
-        rclpy.shutdown()
+        try:
+            node.close()
+        except Exception:
+            pass
+        try:
+            node.destroy_node()
+        except Exception:
+            pass
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

@@ -131,11 +131,22 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
-        node.drive_pub.publish(Float32MultiArray(data=[0.0, 0.0]))
-        node.link_pub.publish(Bool(data=False))
-        node.ser.close()
-        node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            try:
+                node.drive_pub.publish(Float32MultiArray(data=[0.0, 0.0]))
+                node.link_pub.publish(Bool(data=False))
+            except Exception:
+                pass
+        try:
+            node.ser.close()
+        except Exception:
+            pass
+        try:
+            node.destroy_node()
+        except Exception:
+            pass
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

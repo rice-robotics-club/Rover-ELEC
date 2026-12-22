@@ -128,9 +128,17 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
-        node.out_pub.publish(Float32MultiArray(data=[0.0, 0.0]))  # leave the output stopped
-        node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            try:
+                node.out_pub.publish(Float32MultiArray(data=[0.0, 0.0]))  # leave the output stopped
+            except Exception:
+                pass
+        try:
+            node.destroy_node()
+        except Exception:
+            pass
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':
