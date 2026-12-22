@@ -11,7 +11,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'port',
-            default_value='/dev/ttyUSB0',
+            default_value='/dev/ttyTHS1',
             description='Serial port for RFD900x radio B',
         ),
         DeclareLaunchArgument(
