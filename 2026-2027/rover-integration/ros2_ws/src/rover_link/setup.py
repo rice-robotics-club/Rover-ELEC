@@ -11,6 +11,7 @@ setup(
         ('share/' + package_name, ['package.xml']),
     ],
     install_requires=['setuptools', 'pyserial'],
+    extras_require={'test': ['pytest']},
     zip_safe=True,
     maintainer='user',
     maintainer_email='sw202@rice.edu',
@@ -20,10 +21,6 @@ setup(
         'console_scripts': [
             'command_pc_gateway = rover_link.command_pc_gateway:main',
             'rover_gateway = rover_link.rover_gateway:main',
-            'keyboard_motor = rover_link.keyboard_motor:main',
-            'topic_bridge = rover_link.topic_bridge:main',
-            'demo_talker = rover_link.demo_talker:main',
-            'demo_echo = rover_link.demo_echo:main',
             'manual_drive = rover_link.manual_drive:main',
             'master_spi = rover_link.master_spi:main',
         ],

@@ -27,7 +27,7 @@ command_pc_gateway ~~~ radio protocol ~~~ rover_gateway       master_spi ~~ SPI 
 5. **Every link fails safe.** Each hop has its own timeout and falls back to zero output.
 6. **Topic names differ per side** (`/station/...` on the laptop, `/rover/...` on the
    rover) so the two ROS graphs cannot feed each other even on the same network. Also use
-   different `ROS_DOMAIN_ID`s (the laptop uses 42).
+   different `ROS_DOMAIN_ID`s (the laptop uses 42 — verify on the Jetson).
 
 ## Layout
 
@@ -39,11 +39,7 @@ ros2_ws/src/rover_link/
     manual_drive.py         Jetson: gateway drive command -> drive output (gating, e-stop)
     master_spi.py           Jetson: drive output -> SPI frames to the ESP32
     steady.py               timer on the monotonic clock (immune to wall-clock steps)
-    protocol.py, topic_bridge.py, keyboard_motor.py, demo_*.py   older / test code
 ```
-
-Older tests (`topic_bridge`, `demo_talker`, `demo_echo`, `keyboard_motor`) belong to the
-first JSON protocol and do not work with the current gateways.
 
 ## Radio protocol (laptop <-> Jetson)
 
