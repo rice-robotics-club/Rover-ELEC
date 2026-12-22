@@ -32,13 +32,23 @@ command_pc_gateway ~~~ radio protocol ~~~ rover_gateway       master_spi ~~ SPI 
 ## Layout
 
 ```
-ros2_ws/src/rover_link/
-  rover_link/
-    command_pc_gateway.py   laptop: station topics <-> radio
-    rover_gateway.py        Jetson: radio <-> rover topics
-    manual_drive.py         Jetson: gateway drive command -> drive output (gating, e-stop)
-    master_spi.py           Jetson: drive output -> SPI frames to the ESP32
-    steady.py               timer on the monotonic clock (immune to wall-clock steps)
+ros2_ws/
+  README.md
+  src/
+    rover_common/             shared protocol helpers & steady clock (no spidev/serial deps)
+      rover_common/
+        protocol.py           CRC-16/SPI-FUJITSU, COBS, radio & SPI framing, constants
+        steady.py             timer on the monotonic clock (immune to wall-clock steps)
+      test/
+        test_protocols.py     pytest unit tests for radio & SPI wire formats
+    station_nodes/            laptop (command station) — does NOT require spidev
+      station_nodes/
+        command_pc_gateway.py station topics <-> radio
+    rover_nodes/              Jetson (rover) — requires spidev for master_spi
+      rover_nodes/
+        rover_gateway.py      radio <-> rover topics
+        manual_drive.py       gateway drive command -> drive output (gating, e-stop)
+        master_spi.py         drive output -> SPI frames to the ESP32
 ```
 
 ## Radio protocol (laptop <-> Jetson)
@@ -104,10 +114,24 @@ Fixed 10-byte frame, in both directions:
 
 ## Build
 
-On the laptop and on the Jetson (inside the container), from `ros2_ws`:
+On the laptop (does not need `spidev`):
 
 ```
-colcon build --packages-select rover_link --symlink-install
+colcon build --packages-select rover_common station_nodes --symlink-install
+source install/setup.bash
+```
+
+On the Jetson (inside the container), from `ros2_ws`:
+
+```
+colcon build --packages-select rover_common rover_nodes --symlink-install
+source install/setup.bash
+```
+
+Or build everything at once:
+
+```
+colcon build --symlink-install
 source install/setup.bash
 ```
 
@@ -116,20 +140,34 @@ it, colcon copies the files into `install/`, and a stale copy keeps running afte
 the source. If a topic you expect is missing, check this first, then that both machines
 use the same `ROS_DOMAIN_ID`.
 
+### `spidev` dependency (`rover_nodes` / Jetson only)
+
+`rosdep resolve python3-spidev` currently has no rule on Ubuntu 24.04, so `spidev` is not
+listed as an `<exec_depend>` in `rover_nodes/package.xml` (it is declared in
+`rover_nodes/setup.py`). Install it on the Jetson via apt or pip:
+
+```
+sudo apt install python3-spidev
+# or:
+pip install spidev
+```
+
+`station_nodes` does not depend on `spidev`.
+
 ## Run
 
 Jetson (radio plugged in before the container starts):
 
 ```
-ros2 run rover_link rover_gateway --ros-args -p port:=/dev/ttyTHS1
-ros2 run rover_link manual_drive
-ros2 run rover_link master_spi
+ros2 run rover_nodes rover_gateway --ros-args -p port:=/dev/ttyTHS1
+ros2 run rover_nodes manual_drive
+ros2 run rover_nodes master_spi
 ```
 
 Command station:
 
 ```
-ros2 run rover_link command_pc_gateway --ros-args -p port:=/dev/ttyUSB0
+ros2 run station_nodes command_pc_gateway --ros-args -p port:=/dev/ttyUSB0
 ```
 
 Then publish commands to `/station/drive_cmd` (and set `/manual` true on the Jetson).
