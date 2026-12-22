@@ -2,35 +2,31 @@
 
 import pytest
 
-from rover_link.command_pc_gateway import (
+from rover_common.protocol import (
+    CODE_DRIVE,
     COMMAND,
     CMD_DRIVE,
     CMD_ESTOP,
     DATA,
     DATA_ACK,
-    MAX_FRAME,
-    MessageDecoder as PcMessageDecoder,
-    build_message as pc_build_message,
-    cobs_decode as pc_cobs_decode,
-    cobs_encode as pc_cobs_encode,
-    crc16_spi_fujitsu as pc_crc16,
-    to_byte as pc_to_byte,
-)
-from rover_link.master_spi import (
-    CODE_DRIVE,
     HEADER,
+    MAX_FRAME,
     PAYLOAD_LEN,
-    build_frame,
-    crc16_spi_fujitsu as spi_crc16,
-    to_byte as spi_to_byte,
-)
-from rover_link.rover_gateway import (
+    MessageDecoder as PcMessageDecoder,
     MessageDecoder as RoverMessageDecoder,
+    build_frame,
+    build_message as pc_build_message,
     build_message as rover_build_message,
+    cobs_decode as pc_cobs_decode,
     cobs_decode as rover_cobs_decode,
+    cobs_encode as pc_cobs_encode,
     cobs_encode as rover_cobs_encode,
+    crc16_spi_fujitsu as pc_crc16,
     crc16_spi_fujitsu as rover_crc16,
+    crc16_spi_fujitsu as spi_crc16,
     from_byte,
+    to_byte as pc_to_byte,
+    to_byte as spi_to_byte,
 )
 
 

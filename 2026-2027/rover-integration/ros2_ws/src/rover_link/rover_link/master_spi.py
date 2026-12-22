@@ -20,48 +20,11 @@ import time
 
 import rclpy
 import spidev
-from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from std_msgs.msg import Float32MultiArray
 
-HEADER = bytes([0xAA, 0x55])
-CODE_DRIVE = 0x01       # message code 1: set drive, payload = right byte, left byte
-PAYLOAD_LEN = 4         # every frame has this many payload bytes, padded with zeros
-
-
-# ---- protocol helpers -------------------------------------------------------
-def crc16_spi_fujitsu(data: bytes) -> int:
-    """CRC-16/SPI-FUJITSU: poly 0x1021, init 0x1D0F, no reflection, no final XOR."""
-    crc = 0x1D0F
-    for b in data:
-        crc ^= b << 8
-        for _ in range(8):
-            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
-    return crc
-
-
-def to_byte(v: float) -> int:
-    """-1.0 .. 1.0 -> signed 8-bit (value x 127, -127..127) as an unsigned byte."""
-    return round(max(-1.0, min(1.0, v)) * 127) & 0xFF
-
-
-def build_frame(code: int, seq: int, payload: bytes) -> bytes:
-    """0xAA 0x55 | code | seq | payload (padded to PAYLOAD_LEN) | CRC high | CRC low."""
-    if len(payload) > PAYLOAD_LEN:
-        raise ValueError(f'payload is {len(payload)} bytes, the frame holds {PAYLOAD_LEN}')
-    body = bytes([code, seq]) + payload.ljust(PAYLOAD_LEN, b'\x00')
-    return HEADER + body + crc16_spi_fujitsu(body).to_bytes(2, 'big')
-
-
-def steady_timer(node, period_s, callback):
-    """A timer on the steady (monotonic) clock, so wall-clock changes can't pause it."""
-    try:
-        return node.create_timer(
-            period_s, callback, clock=Clock(clock_type=ClockType.STEADY_TIME))
-    except TypeError:  # an rclpy without the clock argument
-        node.get_logger().warn(
-            'create_timer has no clock argument here; using ROS time instead')
-        return node.create_timer(period_s, callback)
+from rover_common.protocol import CODE_DRIVE, build_frame, to_byte
+from rover_common.steady import steady_timer
 
 
 class MasterSpi(Node):

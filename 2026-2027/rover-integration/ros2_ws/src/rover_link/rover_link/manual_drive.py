@@ -29,7 +29,7 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, Float32MultiArray
 
-from rover_link.steady import steady_timer
+from rover_common.steady import steady_timer
 
 
 class ManualDrive(Node):
