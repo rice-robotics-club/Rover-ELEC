@@ -109,7 +109,7 @@ Fixed 10-byte frame, in both directions:
 | `/rover/estop` | Bool | out of rover gateway | received e-stop |
 | `/rover/link_ok` | Bool | out of rover gateway | radio link is alive |
 | `/rover/radio_rx` | UInt8MultiArray [type, payload ...] | out of rover gateway | every message received, raw |
-| `/manual` | Bool | into manual_drive | true = pass drive commands on |
+| `/rover/manual` | Bool | into manual_drive | true = pass drive commands on |
 | `/rover/drive_out` | Float32MultiArray [right, left] | out of manual_drive | the command master_spi sends |
 
 ## Build
@@ -170,12 +170,12 @@ Command station:
 ros2 run station_nodes command_pc_gateway --ros-args -p port:=/dev/ttyUSB0
 ```
 
-Then publish commands to `/station/drive_cmd` (and set `/manual` true on the Jetson).
+Then publish commands to `/station/drive_cmd` (and set `/rover/manual` true on the Jetson).
 To test without a controller:
 
 ```
 ros2 topic pub -r 10 /station/drive_cmd std_msgs/msg/Float32MultiArray "{data: [0.5, -0.5]}"
-ros2 topic pub -r 1 /manual std_msgs/msg/Bool "{data: true}"
+ros2 topic pub -r 1 /rover/manual std_msgs/msg/Bool "{data: true}"
 ros2 topic echo /rover/drive_out
 ```
 
@@ -215,7 +215,7 @@ Each stage times out on its own, so one dead node cannot leave the motors runnin
 | Laptop gateway | no control input for 1 s | sends drive 0, 0 |
 | Laptop gateway | shutdown | sends drive 0, 0 three times |
 | Rover gateway | no valid radio message for 0.5 s | publishes drive 0, 0, link_ok false |
-| manual_drive | /manual false or no /manual yet | output 0, 0 |
+| manual_drive | /rover/manual false or no /rover/manual yet | output 0, 0 |
 | manual_drive | no drive command for 0.5 s | output 0, 0 |
 | manual_drive | e-stop message | output 0, 0 at once, held for 1 s, and re-arms only when the stick is neutral |
 | master_spi | no command for 0.5 s | frames carry 0, 0 |
