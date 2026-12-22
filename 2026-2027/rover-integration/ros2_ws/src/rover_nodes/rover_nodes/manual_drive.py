@@ -5,7 +5,7 @@ Subscribes: /rover/drive_cmd (std_msgs/Float32MultiArray)  data = [right, left],
             /rover/manual    (std_msgs/Bool)               True = manual driving: pass drive_cmd on
             /rover/estop     (std_msgs/Bool)               True = e-stop, from rover_gateway
 Publishes:  /rover/drive_out (std_msgs/Float32MultiArray)  data = [right, left], at publish_hz
-Params:     publish_hz, cmd_timeout, estop_hold, neutral
+Params:     publish_hz, cmd_timeout, estop_hold, neutral, speed_scale
 
 While /manual is True and drive_cmd keeps arriving, drive_cmd is passed on unchanged.
 In every other case the output is 0, 0:
@@ -15,7 +15,7 @@ In every other case the output is 0, 0:
   - an e-stop is active (see below)
 The output is published at a steady rate (zeros included), so the node after this
 one (master_spi) can tell this node is still alive.
-Added k variable to multiply drive and limit speed
+speed_scale multiplies the drive command (0..1) to limit speed.
 E-stop: every /rover/estop True message sets the output to 0, 0 at once and restarts
 a hold of estop_hold seconds (the station sends five in a row). The e-stop ends
 only when BOTH are true: the hold has run out, and the drive command is back at
@@ -39,14 +39,19 @@ class ManualDrive(Node):
         self.declare_parameter('cmd_timeout', 0.5)
         self.declare_parameter('estop_hold', 1.0)    # s the output stays 0, 0 after the last e-stop message
         self.declare_parameter('neutral', 0.05)      # |value| at or below this counts as stick neutral
+        self.declare_parameter('speed_scale', 0.5)   # multiplier (0..1) to limit speed
 
         self.cmd_timeout = float(self.get_parameter('cmd_timeout').value)
         self.estop_hold = float(self.get_parameter('estop_hold').value)
         self.neutral = float(self.get_parameter('neutral').value)
+        raw_speed_scale = float(self.get_parameter('speed_scale').value)
+        self.speed_scale = max(0.0, min(1.0, raw_speed_scale)) if math.isfinite(raw_speed_scale) else 0.0
+        if self.speed_scale != raw_speed_scale:
+            self.get_logger().warn(
+                f'speed_scale {raw_speed_scale} clamped to {self.speed_scale} (allowed range 0..1)')
 
         self.manual = False          # latest /manual value, False until one arrives
         self.drive = (0.0, 0.0)      # latest (right, left) from /rover/drive_cmd
-        self.k = 0.5                 # variable less than one to restrict speed
         self.last_cmd_time = None    # monotonic time of the last /rover/drive_cmd
         self.quiet = False           # manual is on but drive_cmd is stale (only for logging)
         self.estopped = False        # an e-stop is active: output is held at 0, 0
@@ -82,8 +87,8 @@ class ManualDrive(Node):
             self.get_logger().warn('drive_cmd needs exactly two finite values [right, left]: ignored',
                                    throttle_duration_sec=2.0)
             return
-        # clamp to -1..1, multiply by k to limit speed, and store; publish_out sends it at a steady rate
-        self.drive = tuple((max(-1.0, min(1.0, float(v))) * self.k) for v in msg.data)
+        # clamp to -1..1, multiply by speed_scale to limit speed, and store; publish_out sends it at a steady rate
+        self.drive = tuple((max(-1.0, min(1.0, float(v))) * self.speed_scale) for v in msg.data)
         self.last_cmd_time = time.monotonic()
 
     def publish_out(self):
