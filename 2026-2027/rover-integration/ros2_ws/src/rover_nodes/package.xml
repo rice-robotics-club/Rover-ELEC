@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rover_nodes</name>
+  <version>0.1.0</version>
+  <description>On-rover (Jetson) ROS 2 nodes for radio gateway, drive gating, and SPI</description>
+  <maintainer email="sw202@rice.edu">user</maintainer>
+  <license>Apache-2.0</license>
+
+  <depend>rclpy</depend>
+  <depend>rover_common</depend>
+  <depend>std_msgs</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-serial</exec_depend>
+  <!-- spidev is required by master_spi, but rosdep has no rule for python3-spidev on Ubuntu 24.04.
+       Install via apt (python3-spidev) or pip (spidev); see ros2_ws/README.md. -->
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
